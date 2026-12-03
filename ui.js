@@ -89,6 +89,32 @@
     if (off > 180) off -= 360;
     return { index: idx, name: NAMES.charAt(idx), offset: off, jian: Math.abs(off) > 4.5 };
   }
+  // 二十四山 → 白話方位
+  var PLAIN = { '子': '正北', '癸': '北偏東', '丑': '東北偏北', '艮': '正東北', '寅': '東北偏東', '甲': '東偏北', '卯': '正東', '乙': '東偏南',
+    '辰': '東南偏東', '巽': '正東南', '巳': '東南偏南', '丙': '南偏東', '午': '正南', '丁': '南偏西', '未': '西南偏南', '坤': '正西南',
+    '申': '西南偏西', '庚': '西偏南', '酉': '正西', '辛': '西偏北', '戌': '西北偏西', '乾': '正西北', '亥': '西北偏北', '壬': '北偏西' };
+  var CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  function plainDir(name) { return PLAIN[name] || name; }
+  // 參數：數字＝大門朝向（向）的度數；或 chart（用 chart.face / chart.sit 的山名）
+  function plainSitFace(x) {
+    var fn, sn;
+    if (typeof x === 'number') { fn = mtAt(x).name; sn = mtAt(norm(x + 180)).name; }
+    else { fn = x.face.name; sn = x.sit.name; }
+    return { face: plainDir(fn), sit: plainDir(sn), trad: '坐' + sn + '向' + fn };
+  }
+  // 「大門朝正南・2024–2043 年間的運（九運）」與「今年 2026 丙午年」
+  function periodLines(c, annual) {
+    var Y = state.year, st = 1864 + Math.floor((Y - 1864) / 20) * 20;
+    var l1 = '大門朝' + plainSitFace(c).face + '・' + st + '–' + (st + 19) + ' 年間的運（' + CN[c.period] + '運）' + (c.jian ? '・<em>靠近方位交界</em>' : '');
+    var l2 = '今年 ' + annual.year + ' ' + esc(annual.ganzhi) + '年';
+    return [l1, l2];
+  }
+  var PATTERN_TXT = {
+    '旺山旺向': '這個朝向在這段運裡人與財兩方面都得位，是最理想的組合。',
+    '雙星到向': '旺氣集中在大門這一側，利於財與對外；背後那一側較弱。',
+    '雙星到坐': '旺氣集中在房子背後那一側，利於人與安定；大門這一側較弱。',
+    '上山下水': '旺氣的位置前後顛倒，傳統上認為要靠擺設調整。'
+  };
   function dirKeyAt(deg) { return DIRS[Math.floor(norm(deg + 22.5) / 45) % 8]; }
   function currentDeg() { return state.locked ? state.facing : state.heading; }
   function setSitFromFacing() { state.sitDeg = norm(state.facing + 180); }
@@ -159,14 +185,15 @@
     if (!force && now - lastRead < 90) return;
     lastRead = now;
     var has = state.sensor || state.manual || state.locked;
-    var main = $('readMain'), sit = $('readSit'), jian = $('readJian'), acc = $('readAcc');
+    var main = $('readMain'), sit = $('readSit'), jian = $('readJian'), acc = $('readAcc'), trad = $('readTrad');
     if (!has) {
-      main.textContent = '— — —'; sit.textContent = '請先啟用指南針'; jian.hidden = true; acc.textContent = '';
+      main.textContent = '— — —'; sit.textContent = '請先啟用指南針'; jian.hidden = true; acc.textContent = ''; trad.textContent = '';
       return;
     }
-    var d = currentDeg(), mt = mtAt(d), sitMt = mtAt(norm(d + 180));
-    main.textContent = mt.name + '山 ' + d.toFixed(1) + '°';
-    sit.textContent = '坐' + sitMt.name + '向' + mt.name;
+    var d = currentDeg(), mt = mtAt(d), pf = plainSitFace(d);
+    main.textContent = (state.locked ? '朝' : '指向') + pf.face + ' ' + d.toFixed(1) + '°';
+    sit.textContent = state.locked ? '大門朝' + pf.face + '，背靠' + pf.sit : '鎖定後就是大門朝向';
+    trad.textContent = '傳統寫法：' + pf.trad;
     jian.hidden = !mt.jian;
     if (state.accuracy != null && state.accuracy >= 0 && !state.locked) acc.textContent = '指南針精度 ±' + Math.round(state.accuracy) + '°';
     else acc.textContent = state.locked ? '已鎖定' : (state.corr ? '讀數修正 ' + (state.corr > 0 ? '+' : '') + state.corr + '°' : '');
@@ -180,7 +207,7 @@
         return '<button class="btn-sub" data-act="nudge" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '°</button>';
       }).join('') + '</div>';
     } else if (state.sensor || state.manual) {
-      h += '<button class="btn-main" data-act="lock">鎖定坐向</button>';
+      h += '<button class="btn-main" data-act="lock">鎖定朝向</button>';
     } else {
       h += '<button class="btn-main" data-act="enable">啟用指南針</button>';
     }
@@ -222,8 +249,8 @@
     setSitFromFacing();
     Luopan.setLocked(true);
     pushHeading(); renderCtl(); updateReadout(true); save(); recompute();
-    var mt = mtAt(state.facing), sm = mtAt(state.sitDeg);
-    toast('已鎖定：坐' + sm.name + '向' + mt.name);
+    var pf = plainSitFace(state.facing);
+    toast('已鎖定：大門朝' + pf.face + '（' + pf.trad + '）');
   }
   function doUnlock() {
     state.locked = false;
@@ -254,8 +281,9 @@
   var chartBuilt = false;
   function buildChartPage() {
     var opts = '';
-    for (var i = 0; i < 24; i++) {
-      opts += '<option value="' + i + '">坐' + NAMES.charAt(i) + '向' + NAMES.charAt((i + 12) % 24) + '</option>';
+    for (var j = 0; j < 24; j++) { // 依大門朝向（向）的角度排；value 仍是坐山索引
+      var si = (j + 12) % 24;
+      opts += '<option value="' + si + '">大門朝' + plainDir(NAMES.charAt(j)) + '（坐' + NAMES.charAt(si) + '向' + NAMES.charAt(j) + '）</option>';
     }
     $('pg-chart').innerHTML =
       '<div class="ptitle"><i></i><b>排盤</b><i></i></div>' +
@@ -263,7 +291,7 @@
       '<div class="fld"><label for="fYear">建造或入住年份</label><input id="fYear" type="number" inputmode="numeric" min="1864" max="2200"></div>' +
       '<div class="fld"><label for="fGender">性別（可留空）</label><select id="fGender"><option value="">不填</option><option value="M">男</option><option value="F">女</option></select></div>' +
       '<div class="fld wide"><label for="fBirth">出生年月日（可留空）</label><input id="fBirth" type="date" min="1864-01-01"></div>' +
-      '<div class="fld wide"><label for="fSit">坐向</label><div class="sitrow"><select id="fSit">' + opts + '</select>' +
+      '<div class="fld wide"><label for="fSit">大門朝向</label><div class="sitrow"><select id="fSit">' + opts + '</select>' +
       '<button type="button" data-act="useLock">帶入鎖定值</button></div></div>' +
       '</div><div id="tiguaRow"></div></section><div id="chartOut"></div>';
     $('fYear').value = state.year;
@@ -299,17 +327,18 @@
     $('fSit').value = String(mtAt(state.sitDeg).index);
     var jian = mtAt(state.sitDeg).jian;
     $('tiguaRow').innerHTML = jian
-      ? '<div class="swrow"><label for="fTigua">兼向用替卦起盤<small>目前坐向靠近山的交界，傳統上兼向可改用替卦</small></label><input id="fTigua" type="checkbox"' + (state.tigua ? ' checked' : '') + '></div>'
+      ? '<div class="swrow"><label for="fTigua">兼向用替卦起盤<small>目前朝向靠近兩個方位的交界，傳統上可改用替卦</small></label><input id="fTigua" type="checkbox"' + (state.tigua ? ' checked' : '') + '></div>'
       : '';
     var out = $('chartOut');
     if (!fsOK()) { out.innerHTML = '<div class="card msg">算法載入中…</div>'; return; }
     if (!calc || calc.error || !calc.chart) { out.innerHTML = '<div class="card msg">排盤時發生錯誤，請檢查輸入。</div>'; return; }
     var c = calc.chart;
     var h = '<section class="card">';
-    if (c.pattern) h += '<div class="pattern">' + esc(c.pattern) + (c.tigua ? '<span class="tgtag">替卦</span>' : '') + '</div>';
-    else h += '<div class="pattern none">此坐向無特殊格局' + (c.tigua ? '<span class="tgtag">替卦</span>' : '') + '</div>';
-    h += '<div class="psub">第 ' + c.period + ' 運・坐' + esc(c.sit.name) + '向' + esc(c.face.name) + (c.jian ? '・<em>兼向</em>' : '') +
-      (state.hasFacing ? '' : '<br>預設坐向，可至羅盤頁量測') + '</div>';
+    var tgt = c.tigua ? '<span class="tgtag">替卦</span>' : '';
+    if (c.pattern) h += '<div class="pattern">' + esc(c.pattern) + tgt + '</div><p class="pdesc">' + esc(PATTERN_TXT[c.pattern] || '') + '</p>';
+    else h += '<p class="pdesc">沒有特別的格局名稱，以各方位的星為準。' + tgt + '</p>';
+    var pl = periodLines(c, calc.annual);
+    h += '<div class="psub">' + pl[0] + '<br>' + pl[1] + (state.hasFacing ? '' : '<br>目前是預設朝向，可至羅盤頁量測') + '</div>';
     h += '<div class="panwrap"><span class="ax t">南</span><span class="ax b">北</span><span class="ax l">東</span><span class="ax r">西</span><div class="pan">';
     GRID_ROWS.forEach(function (row) {
       row.forEach(function (k) {
@@ -317,8 +346,8 @@
         var cls = 'cell' + (it && it.level === 'good' ? ' good' : (it && it.level === 'bad' ? ' bad' : ''));
         var tm = starTone(p.mountain), tf = starTone(p.facing);
         h += '<div class="' + cls + '"><div class="ch"><span class="dn">' + DIR_ZH[k] + '</span>';
-        if (c.sit.palace === k) h += '<span class="tg">坐</span>';
-        else if (c.face.palace === k) h += '<span class="tg f">向</span>';
+        if (c.sit.palace === k) h += '<span class="tg">背</span>';
+        else if (c.face.palace === k) h += '<span class="tg f">門</span>';
         h += '</div><div class="sr">';
         h += '<div class="nn"><i>山</i><b class="' + (tm ? 't-' + tm : '') + '">' + p.mountain + '</b></div>';
         h += '<div class="nn"><i>向</i><b class="' + (tf ? 't-' + tf : '') + '">' + p.facing + '</b></div></div>';
@@ -328,7 +357,7 @@
       });
     });
     h += '</div></div>';
-    h += '<p class="legend"><b>山</b>＝人丁健康　<b>向</b>＝財運與外在環境<br><b>運</b>＝本運的底盤星　<b>年</b>＝今年流動的星<br>框青＝偏吉、框紅＝偏凶；數字青＝旺氣、紅＝煞氣</p>';
+    h += '<p class="legend"><b>山</b>＝人丁健康　<b>向</b>＝財運與外在環境<br><b>運</b>＝本運的底盤星　<b>年</b>＝今年流動的星<br><b>門</b>＝大門朝向這一側，<b>背</b>＝房子背後這一側<br>框青＝偏吉、框紅＝偏凶；數字青＝旺氣、紅＝煞氣</p>';
     h += '</section>';
     h += renderBazhai();
     out.innerHTML = h;
@@ -376,8 +405,8 @@
     var c = calc.chart, sum = calc.sum;
     // 總結卡
     h += '<section class="card sumcard"><div class="big">' + esc(sum.headline) + '</div>';
-    h += '<div class="meta">第 ' + c.period + ' 運・坐' + esc(c.sit.name) + '向' + esc(c.face.name) + (c.jian ? '（兼向）' : '') + '・' +
-      esc(c.pattern || '無特殊格局') + (c.tigua ? '（替卦）' : '') + '・流年 ' + esc(calc.annual.ganzhi) + '</div>';
+    var pl = periodLines(c, calc.annual);
+    h += '<div class="meta">' + pl[0] + '<br>' + pl[1] + (c.pattern ? '<br>格局：' + esc(c.pattern) + (c.tigua ? '（替卦）' : '') : '') + '</div>';
     var top = (sum.top || []).slice(0, 3);
     if (top.length) {
       h += '<ul class="toplist">';
@@ -421,6 +450,7 @@
   var lastArHtml = '';
   function renderArCard(force) {
     var k = dirKeyAt(state.heading), el = $('arCard');
+    Luopan.setRulerText('朝' + plainDir(mtAt(state.heading).name) + ' ' + state.heading.toFixed(1) + '°');
     var h = '<div class="dir">' + DIR_ZH[k] + '方</div>';
     if (!fsOK()) h += '<div class="one">算法載入中…</div>';
     else if (calc && calc.chart) {
@@ -531,7 +561,7 @@
   }
 
   /* 地圖佔位：之後換真地圖時只要換掉這個函式。
-   * state：{ facing（向度數）, chart（可為 null）, loc（{lat,lng} 或 null）, rooms（{N:['bed']} 或 undefined） } */
+   * state：{ facing（大門朝向度數）, chart（可為 null）, loc（{lat,lng} 或 null）, rooms（{N:['bed']} 或 undefined） } */
   function renderMapPlaceholder(el, st) {
     var cv = el.querySelector('canvas');
     if (!cv) { cv = document.createElement('canvas'); el.appendChild(cv); }
@@ -619,7 +649,7 @@
     g.fillStyle = '#e05a47';
     g.beginPath(); g.moveTo(cxm - 7, 28); g.lineTo(cxm + 7, 28); g.lineTo(cxm, 16); g.closePath(); g.fill();
     g.font = '700 13px ' + SERIF; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#faecc3'; g.fillText('向 ' + mtAt(face).name, cxm, 42);
+    g.fillStyle = '#faecc3'; g.fillText('朝 ' + plainDir(mtAt(face).name), cxm, 42);
 
     // 角落字
     g.textAlign = 'left'; g.textBaseline = 'top';
@@ -675,7 +705,7 @@
       case 'unlock': doUnlock(); break;
       case 'nudge': doNudge(parseFloat(t.getAttribute('data-d'))); break;
       case 'useLock':
-        if (!state.hasFacing) { toast('尚未鎖定坐向，請先到羅盤頁量測'); break; }
+        if (!state.hasFacing) { toast('尚未鎖定朝向，請先到羅盤頁量測'); break; }
         setSitFromFacing(); save(); recompute(); toast('已帶入鎖定值');
         break;
       case 'camToggle': doCam(); break;

@@ -168,11 +168,11 @@ var Luopan = (function () {
           g.font = font(700, 40); g.fillStyle = GOLD[3];
           g.fillText(String(pl.base), 0, -158);
           var mark = '';
-          if (chart.sit && chart.sit.palace === key) mark = '坐';
-          else if (chart.face && chart.face.palace === key) mark = '向';
+          if (chart.sit && chart.sit.palace === key) mark = '背';
+          else if (chart.face && chart.face.palace === key) mark = '門';
           if (mark) {
             g.font = font(700, 26);
-            g.fillStyle = mark === '向' ? VERM : GOLD[2];
+            g.fillStyle = mark === '門' ? VERM : GOLD[2];
             g.fillText(mark, 0, -258);
           }
         }
@@ -244,7 +244,7 @@ var Luopan = (function () {
   function layoutFor(mode) {
     var Wc = Math.min(W, 480);
     if (mode === 'ar') return { R: arR(), cy: rulerY() + 74 + 16 + arR(), ruler: 1, bgA: 0.5 };
-    return { R: Math.min(Wc * 0.46, H * 0.25, 240), cy: H * 0.45, ruler: 0, bgA: 0.9 };
+    return { R: Math.min(Wc * 0.40, H * 0.2, 210), cy: H * 0.48, ruler: 0, bgA: 0.9 };
   }
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
@@ -281,6 +281,10 @@ var Luopan = (function () {
       }
     }
     ctx.restore();
+    if (S.rulerText) {
+      ctx.font = font(700, 16); ctx.fillStyle = GOLD[0]; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(S.rulerText, cxr, y0 - 24);
+    }
     ctx.strokeStyle = VERM; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cxr, y0 - 6); ctx.lineTo(cxr, y0 + h); ctx.stroke();
     ctx.fillStyle = VERM;
@@ -488,6 +492,7 @@ var Luopan = (function () {
     if (b && !S.locked) api.burst();
     S.locked = b;
   };
+  api.setRulerText = function (t) { S.rulerText = t || ''; };
   api.setMode = function (m) { S.mode = m === 'ar' ? 'ar' : 'compass'; };
   api.setManual = function (b) { S.manual = !!b; };
   api.setActive = function (b) { S.active = !!b; if (S.active) start(); else stop(); };

@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <script>
 /* 版本與名稱：改 js / css 後只改 APP_VER 這一處即可破除快取 */
-var APP_VER = '2';
+var APP_VER = '3';
 var APP_NAME = '觀宅';
 var APP_SUB = '玄空羅盤';
 document.write('<link rel="stylesheet" href="style.css?v=' + APP_VER + '">');
@@ -34,13 +34,14 @@ document.write('<link rel="stylesheet" href="style.css?v=' + APP_VER + '">');
       <div class="brand"><i></i><span id="brandText"></span><i></i></div>
       <div class="read" id="readMain">—</div>
       <div class="read2" id="readSit">尚未取得讀數</div>
-      <div class="jian" id="readJian" hidden>兼向，讀數靠近交界</div>
+      <div class="trad" id="readTrad"></div>
+      <div class="jian" id="readJian" hidden>靠近兩個方位的交界，讀數差一點結果就會不同，建議多量幾次</div>
       <div class="acc" id="readAcc"></div>
     </header>
     <div class="bottom">
       <section class="panel">
         <div id="ctl"></div>
-        <p class="hint">手機背面貼平大門，頂端朝門外；遠離鐵器，先畫 8 字校正。量的是向，坐＝向＋180°。</p>
+        <p class="hint">手機背面貼平大門，頂端朝門外，量到的就是大門朝向。遠離鐵器，先畫 8 字校正。</p>
       </section>
     </div>
   </section>
