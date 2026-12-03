@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06070a">
+<title>觀宅 · 玄空羅盤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<script>
+/* 版本與名稱：改 js / css 後只改 APP_VER 這一處即可破除快取 */
+var APP_VER = '1';
+var APP_NAME = '觀宅';
+var APP_SUB = '玄空羅盤';
+document.write('<link rel="stylesheet" href="style.css?v=' + APP_VER + '">');
+</script>
+</head>
+<body class="intro">
+<video id="cam" playsinline muted autoplay aria-hidden="true"></video>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="vig"></div>
+
+<div id="app">
+  <span class="corner tl"></span><span class="corner tr"></span>
+  <span class="corner bl"></span><span class="corner br"></span>
+
+  <!-- 一、羅盤 -->
+  <section class="page" id="pg-compass" data-page="compass">
+    <header class="hud">
+      <div class="brand"><i></i><span id="brandText"></span><i></i></div>
+      <div class="read" id="readMain">—</div>
+      <div class="read2" id="readSit">尚未取得讀數</div>
+      <div class="jian" id="readJian" hidden>兼向，讀數靠近交界</div>
+      <div class="acc" id="readAcc"></div>
+    </header>
+    <div class="bottom">
+      <section class="panel">
+        <div id="ctl"></div>
+        <p class="hint">手機背面貼平大門，頂端朝門外；遠離鐵器，先畫 8 字校正。量的是向，坐＝向＋180°。</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- 二、排盤 -->
+  <section class="page solid" id="pg-chart" data-page="chart"></section>
+
+  <!-- 三、解讀 -->
+  <section class="page solid" id="pg-read" data-page="read"></section>
+
+  <!-- 四、實景 -->
+  <section class="page" id="pg-ar" data-page="ar">
+    <div class="arcard" id="arCard"></div>
+    <div class="arctl">
+      <button class="btn-sub" data-act="camToggle" id="btnCam">開啟鏡頭</button>
+      <button class="btn-sub" data-act="shot">拍下這一方</button>
+      <button class="btn-sub" data-act="sheet">八方．地圖</button>
+    </div>
+    <p class="armsg" id="arMsg"></p>
+    <div class="sheet" id="arSheet">
+      <h3 class="sh">八方實景記錄</h3>
+      <p class="note">縮圖只留在這次開啟的頁面記憶體中，不上傳也不存檔。</p>
+      <div class="thumbs" id="thumbs"></div>
+      <h3 class="sh">地圖</h3>
+      <div class="mapbox" id="mapBox"></div>
+      <div class="row"><button class="btn-sub" data-act="locate">取得定位</button></div>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs" aria-label="主要分頁">
+    <button data-tab="compass">羅盤</button>
+    <button data-tab="chart">排盤</button>
+    <button data-tab="read">解讀</button>
+    <button data-tab="ar">實景</button>
+  </nav>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="splash" aria-hidden="true"><h1 id="splashName"></h1><p id="splashSub"></p></div>
+
+<script>
+/* 依序載入：core → luopan → sensors → ui（皆帶 ?v=APP_VER） */
+['core.js', 'luopan.js', 'sensors.js', 'ui.js'].forEach(function (f) {
+  document.write('<script src="' + f + '?v=' + APP_VER + '"><\/script>');
+});
+</script>
+</body>
+</html>
