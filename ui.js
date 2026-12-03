@@ -19,7 +19,7 @@
   var state = {
     heading: 0, raw: 0, tilt: 0.25, facing: 0, hasFacing: false, locked: false, sitDeg: 0,
     year: new Date().getFullYear(), birth: '', gender: '', tab: 'compass', tigua: true, corr: 0, rooms: {},
-    sensor: false, manual: false, accuracy: null, loc: null, cam: false, shots: {}, edit: null
+    sensor: false, manual: false, posture: 'flat', accuracy: null, loc: null, cam: false, shots: {}, edit: null
   };
   var calc = null;
 
@@ -187,12 +187,14 @@
     var has = state.sensor || state.manual || state.locked;
     var main = $('readMain'), sit = $('readSit'), jian = $('readJian'), acc = $('readAcc'), trad = $('readTrad');
     if (!has) {
+      sit.classList.remove('warn');
       main.textContent = '— — —'; sit.textContent = '請先啟用指南針'; jian.hidden = true; acc.textContent = ''; trad.textContent = '';
       return;
     }
     var d = currentDeg(), mt = mtAt(d), pf = plainSitFace(d);
     main.textContent = (state.locked ? '朝' : '指向') + pf.face + ' ' + d.toFixed(1) + '°';
     sit.textContent = state.locked ? '大門朝' + pf.face + '，背靠' + pf.sit : '鎖定後就是大門朝向';
+    if (!postureOk()) { sit.textContent = '請把手機放平（螢幕朝上）'; sit.classList.add('warn'); } else sit.classList.remove('warn');
     trad.textContent = '傳統寫法：' + pf.trad;
     jian.hidden = !mt.jian;
     if (state.accuracy != null && state.accuracy >= 0 && !state.locked) acc.textContent = '指南針精度 ±' + Math.round(state.accuracy) + '°';
@@ -207,13 +209,15 @@
         return '<button class="btn-sub" data-act="nudge" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '°</button>';
       }).join('') + '</div>';
     } else if (state.sensor || state.manual) {
-      h += '<button class="btn-main" data-act="lock">鎖定朝向</button>';
+      h += '<button class="btn-main" data-act="lock"' + (postureOk() ? '' : ' disabled') + '>鎖定朝向</button>';
     } else {
       h += '<button class="btn-main" data-act="enable">啟用指南針</button>';
     }
     $('ctl').innerHTML = h;
   }
 
+  // 有感測器、未鎖定時，手機必須放平才能量大門朝向（手動模式不檢查）
+  function postureOk() { return !state.sensor || state.manual || state.locked || state.posture === 'flat'; }
   function pushHeading() {
     Luopan.setHeading(state.tab === 'ar' ? state.heading : currentDeg());
   }
@@ -224,6 +228,11 @@
     if (ex) {
       if (ex.tilt != null) { state.tilt = ex.tilt; Luopan.setTilt(ex.tilt); }
       if (ex.accuracy != null) state.accuracy = ex.accuracy;
+      if (ex.posture && ex.posture !== state.posture) {
+        var wasOk = postureOk();
+        state.posture = ex.posture;
+        if (wasOk !== postureOk()) { renderCtl(); updateReadout(true); }
+      }
     }
     pushHeading();
     updateReadout();
@@ -244,6 +253,7 @@
     });
   }
   function doLock() {
+    if (!postureOk()) { toast('請先把手機放平（螢幕朝上）'); return; }
     state.facing = norm(state.heading);
     state.hasFacing = true; state.locked = true;
     setSitFromFacing();
@@ -461,6 +471,10 @@
     } else h += '<div class="one">尚無排盤資料</div>';
     var t = tagsOf(k);
     h += '<div class="sub">' + (t.length ? '已標記：' + esc(t.map(tagZh).join('、')) : '這一方還沒標記擺設') + '</div>';
+    if (state.sensor) {
+      h += '<div class="sub">' + (state.posture === 'upright' ? '手機直立，以鏡頭朝向為準'
+        : (state.posture === 'flat' ? '手機平放，以頂端指向為準' : '手機傾斜中，沿用上一次的方位')) + '</div>';
+    }
     if (!state.cam) h += '<div class="sub">鏡頭未開啟也能用：轉到想記錄的方向按「記下這一方」，或直接點下方任一方位。</div>';
     if (!state.sensor && !state.manual) h += '<div class="sub">尚未啟用指南針：可先到羅盤頁啟用，或左右拖曳小羅盤手動轉向。</div>';
     if (force || h !== lastArHtml) { el.innerHTML = h; lastArHtml = h; }
@@ -731,7 +745,8 @@
     var d = document.createElement('div');
     d.className = 'dbg';
     d.innerHTML = '<button type="button" id="dbgBtn">除錯 ▾</button><div class="body"><div>模擬方位 <span id="dbgH">0</span>°</div><input id="dbgHeading" type="range" min="0" max="359" value="0">' +
-      '<div style="margin-top:6px">傾斜 <span id="dbgT">25</span>%</div><input id="dbgTilt" type="range" min="0" max="100" value="25"></div>';
+      '<div style="margin-top:6px">傾斜 <span id="dbgT">25</span>%</div><input id="dbgTilt" type="range" min="0" max="100" value="25">' +
+      '<div style="margin-top:8px"><button type="button" id="dbgPos" class="btn-sub" style="height:36px;width:100%">姿勢：平放（點此切換）</button></div></div>';
     document.body.appendChild(d);
     $('dbgBtn').addEventListener('click', function () {
       var o = d.classList.toggle('open'); this.textContent = o ? '除錯 ▴' : '除錯 ▾';
@@ -744,6 +759,41 @@
     $('dbgTilt').addEventListener('input', function () {
       var v = +this.value; $('dbgT').textContent = v;
       state.tilt = v / 100; Luopan.setTilt(state.tilt);
+    });
+    $('dbgPos').addEventListener('click', function () {
+      var up = state.posture !== 'upright';
+      if (!state.sensor) { state.sensor = true; state.manual = false; }
+      var wasOk = postureOk();
+      state.posture = up ? 'upright' : 'flat';
+      this.textContent = '姿勢：' + (up ? '直立' : '平放') + '（點此切換）';
+      if (wasOk !== postureOk()) renderCtl();
+      updateReadout(true); renderArCard(true);
+    });
+    // 設定面板最下方：感測器原始數值，供實機回報（尤其 iOS 直立時）
+    var box = document.createElement('div');
+    box.innerHTML = '<pre id="dbgInfo" style="margin:10px 0 8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#aab2c2;white-space:pre-wrap;user-select:text;-webkit-user-select:text"></pre>' +
+      '<div class="row" style="margin-top:0"><button class="btn-sub" id="dbgCopy" style="height:38px">複製</button></div>';
+    var sheet = $('setSheet'), doneRow = sheet.lastElementChild;
+    sheet.insertBefore(box, doneRow);
+    function infoText() {
+      var r = Sensors.debugInfo() || {};
+      return 'alpha=' + fmt(r.alpha) + ' beta=' + fmt(r.beta) + ' gamma=' + fmt(r.gamma) + '\nwebkit=' + fmt(r.webkitCompassHeading) +
+        ' posture=' + (r.posture || '-') + '\nUI posture=' + state.posture + ' heading=' + state.heading.toFixed(1);
+    }
+    function fmt(v) { return typeof v === 'number' ? v.toFixed(1) : '-'; }
+    setInterval(function () { if (sheet.classList.contains('on')) $('dbgInfo').textContent = infoText(); }, 400);
+    $('dbgCopy').addEventListener('click', function () {
+      var pre = $('dbgInfo'), txt = infoText();
+      pre.textContent = txt;
+      function manual() {
+        var rg = document.createRange(); rg.selectNodeContents(pre);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(rg);
+        toast('請手動複製已選取的文字');
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast('已複製'); }, manual);
+        else manual();
+      } catch (e) { manual(); }
     });
     window.__fs = { Luopan: Luopan, Sensors: Sensors, state: state };
   }

@@ -85,6 +85,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .acc{margin-top:3px;font-size:13px;color:var(--text2);min-height:20px}
 .bottom{display:flex;flex-direction:column;align-items:center;animation:slide .8s cubic-bezier(.2,.7,.2,1) .7s both}
 .nudge .btn-sub{padding:0}
+.btn-main:disabled{filter:grayscale(1) brightness(.6);opacity:.55;cursor:not-allowed;box-shadow:none}
+.read2.warn{color:var(--vermilion);font-weight:700}
+.hintrow{display:flex;align-items:center;gap:12px;margin-top:12px}
+.hintrow svg{flex:0 0 96px}
+.hintrow .hint{margin-top:0;text-align:left}
 .gear{position:absolute;top:max(18px,env(safe-area-inset-top));right:18px;width:42px;height:42px;border-radius:50%;z-index:12;
   display:grid;place-items:center;background:rgba(12,14,20,.75);border:1px solid rgba(212,175,55,.45)}
 .gear svg{width:22px;height:22px;stroke:var(--gold2);fill:none;stroke-width:1.6}
