@@ -7,10 +7,10 @@
 <title>觀宅 · 玄空羅盤</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <script>
 /* 版本與名稱：改 js / css 後只改 APP_VER 這一處即可破除快取 */
-var APP_VER = '1';
+var APP_VER = '2';
 var APP_NAME = '觀宅';
 var APP_SUB = '玄空羅盤';
 document.write('<link rel="stylesheet" href="style.css?v=' + APP_VER + '">');
@@ -27,6 +27,9 @@ document.write('<link rel="stylesheet" href="style.css?v=' + APP_VER + '">');
 
   <!-- 一、羅盤 -->
   <section class="page" id="pg-compass" data-page="compass">
+    <button class="gear" data-act="settings" aria-label="設定">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="7"/></svg>
+    </button>
     <header class="hud">
       <div class="brand"><i></i><span id="brandText"></span><i></i></div>
       <div class="read" id="readMain">—</div>
@@ -48,30 +51,43 @@ document.write('<link rel="stylesheet" href="style.css?v=' + APP_VER + '">');
   <!-- 三、解讀 -->
   <section class="page solid" id="pg-read" data-page="read"></section>
 
-  <!-- 四、實景 -->
+  <!-- 四、八方 -->
   <section class="page" id="pg-ar" data-page="ar">
-    <div class="arcard" id="arCard"></div>
-    <div class="arctl">
-      <button class="btn-sub" data-act="camToggle" id="btnCam">開啟鏡頭</button>
-      <button class="btn-sub" data-act="shot">拍下這一方</button>
-      <button class="btn-sub" data-act="sheet">八方．地圖</button>
-    </div>
-    <p class="armsg" id="arMsg"></p>
-    <div class="sheet" id="arSheet">
-      <h3 class="sh">八方實景記錄</h3>
-      <p class="note">縮圖只留在這次開啟的頁面記憶體中，不上傳也不存檔。</p>
-      <div class="thumbs" id="thumbs"></div>
-      <h3 class="sh">地圖</h3>
+    <div class="arscroll" id="arScroll">
+      <div class="card arcard" id="arCard"></div>
+      <div class="arctl">
+        <button class="btn-main" data-act="roomOpen">記下這一方</button>
+        <button class="btn-sub" data-act="camToggle" id="btnCam">開啟鏡頭</button>
+      </div>
+      <div class="arprog"><span>八方標記進度</span><span id="arProg"></span></div>
+      <div class="arbar"><i id="arBar" style="width:0"></i></div>
+      <div id="roomList"></div>
+      <h3 class="sh" style="margin-top:22px">地圖</h3>
       <div class="mapbox" id="mapBox"></div>
       <div class="row"><button class="btn-sub" data-act="locate">取得定位</button></div>
     </div>
   </section>
 
+  <!-- 底部面板：標記擺設、設定 -->
+  <div class="sheet" id="roomSheet">
+    <h3 class="sh" id="roomTitle">這一方有什麼？</h3>
+    <div class="chips" id="roomChips"></div>
+    <div class="swrow"><label for="roomPhoto">同時拍一張<small id="roomPhotoNote">縮圖只留在記憶體，不上傳也不存檔</small></label><input type="checkbox" id="roomPhoto"></div>
+    <div class="row"><button class="btn-sub" data-act="roomCancel">取消</button><button class="btn-main" style="flex:2;height:46px;font-size:17px" data-act="roomDone">完成</button></div>
+  </div>
+  <div class="sheet" id="setSheet">
+    <h3 class="sh">設定</h3>
+    <div class="fld"><label for="fCorr">讀數修正（度，可正負，預設 0）</label>
+      <div class="setrow"><input id="fCorr" type="number" inputmode="decimal" step="0.5" value="0"></div></div>
+    <p class="note">傳統羅盤用磁北，一般不必修正；若要換算真北，台灣約填 -4.5。</p>
+    <div class="row"><button class="btn-main" style="height:46px;font-size:17px" data-act="setDone">完成</button></div>
+  </div>
+
   <nav class="tabs" id="tabs" aria-label="主要分頁">
     <button data-tab="compass">羅盤</button>
     <button data-tab="chart">排盤</button>
     <button data-tab="read">解讀</button>
-    <button data-tab="ar">實景</button>
+    <button data-tab="ar">八方</button>
   </nav>
 </div>
 

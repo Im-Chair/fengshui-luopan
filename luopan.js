@@ -134,19 +134,17 @@ var Luopan = (function () {
     layers.bagua = c;
   }
 
-  /* ---------- 第四層：九宮飛星（有盤顯示山星、向星、運星） ---------- */
+  /* ---------- 第四層：九宮飛星（八個扇形格；有盤顯示山星、向星、運星，沒盤畫洛書數） ---------- */
   function buildGrid() {
     var c = mk(OFF, OFF), g = c.getContext('2d');
     g.translate(M, M);
-    ring(g, 285, 0.5, 1.4);
-    ring(g, 275, 0.2, 1);
-    var half = 200, cell = half * 2 / 3, chart = S.chart, tone = S.tone;
-    g.strokeStyle = 'rgba(212,175,55,.4)'; g.lineWidth = 1.2;
-    for (var i = 0; i <= 3; i++) {
-      var p = -half + i * cell;
-      g.beginPath(); g.moveTo(p, -half); g.lineTo(p, half); g.stroke();
-      g.beginPath(); g.moveTo(-half, p); g.lineTo(half, p); g.stroke();
-    }
+    var RIN = 122, ROUT = 280, chart = S.chart, tone = S.tone;
+    ring(g, ROUT, 0.55, 1.4);
+    ring(g, ROUT - 8, 0.2, 1);
+    ring(g, RIN, 0.5, 1.3);
+    // 扇形分隔線（八卦環內側多的這一環）
+    g.strokeStyle = 'rgba(212,175,55,.38)'; g.lineWidth = 1.2;
+    for (var d = 0; d < 8; d++) ray(g, (d * 45 + 22.5) * Math.PI / 180, RIN, ROUT);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     function star(n, kind, x, y, size, base) {
       var tn = tone ? tone(n, kind) : null;
@@ -154,31 +152,46 @@ var Luopan = (function () {
       g.fillStyle = tn === 'good' ? TEAL : (tn === 'bad' ? VERM : base);
       g.fillText(String(n), x, y);
     }
-    for (var r = 0; r < 3; r++) {
-      for (var q = 0; q < 3; q++) {
-        var key = GRID[r][q], cx = (q - 1) * cell, cy = (r - 1) * cell;
-        if (!chart) {
-          if (key === 'C') continue;
-          g.font = font(700, 64); g.fillStyle = GOLD[2]; g.globalAlpha = 0.8;
-          g.fillText(String(LUOSHU[key]), cx, cy + 3);
-          g.globalAlpha = 1;
-          continue;
-        }
+    for (var i = 0; i < 8; i++) {
+      var key = DIRS[i];
+      g.save();
+      g.rotate(i * Math.PI / 4);
+      if (!chart) {
+        g.font = font(700, 86); g.fillStyle = GOLD[2]; g.globalAlpha = 0.85;
+        g.fillText(String(LUOSHU[key]), 0, -200);
+        g.globalAlpha = 1;
+      } else {
         var pl = chart.palaces && chart.palaces[key];
-        if (!pl) continue;
-        star(pl.mountain, 'mountain', cx - 38, cy - 24, 46, GOLD[0]);
-        star(pl.facing, 'facing', cx + 38, cy - 24, 46, GOLD[0]);
-        g.font = font(700, 30); g.fillStyle = GOLD[3];
-        g.fillText(String(pl.base), cx, cy + 36);
-        var mark = '';
-        if (chart.sit && chart.sit.palace === key) mark = '坐';
-        else if (chart.face && chart.face.palace === key) mark = '向';
-        if (mark) {
-          g.font = font(700, 20);
-          g.fillStyle = mark === '向' ? VERM : GOLD[2];
-          g.fillText(mark, cx, cy - 56);
+        if (pl) {
+          star(pl.mountain, 'mountain', -44, -214, 64, GOLD[0]);
+          star(pl.facing, 'facing', 44, -214, 64, GOLD[0]);
+          g.font = font(700, 40); g.fillStyle = GOLD[3];
+          g.fillText(String(pl.base), 0, -158);
+          var mark = '';
+          if (chart.sit && chart.sit.palace === key) mark = '坐';
+          else if (chart.face && chart.face.palace === key) mark = '向';
+          if (mark) {
+            g.font = font(700, 26);
+            g.fillStyle = mark === '向' ? VERM : GOLD[2];
+            g.fillText(mark, 0, -258);
+          }
         }
       }
+      g.restore();
+    }
+    // 中宮：小牌放在天池外圈上方（盤面北側）
+    if (chart && chart.palaces && chart.palaces.C) {
+      var cp = chart.palaces.C;
+      g.fillStyle = 'rgba(8,10,16,.92)'; g.strokeStyle = 'rgba(243,217,139,.6)'; g.lineWidth = 1.5;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(-74, -108, 148, 44, 10); else g.rect(-74, -108, 148, 44);
+      g.fill(); g.stroke();
+      star(cp.mountain, 'mountain', -44, -85, 36, GOLD[0]);
+      g.font = font(700, 26); g.fillStyle = GOLD[3]; g.fillText(String(cp.base), 0, -85);
+      star(cp.facing, 'facing', 44, -85, 36, GOLD[0]);
+    } else if (!chart) {
+      g.font = font(700, 40); g.fillStyle = GOLD[3]; g.globalAlpha = 0.8;
+      g.fillText(String(LUOSHU.C), 0, -86); g.globalAlpha = 1;
     }
     layers.grid = c;
   }
@@ -226,9 +239,11 @@ var Luopan = (function () {
   }
 
   /* ---------- 尺寸與版面 ---------- */
+  function rulerY() { return Math.max(56, H * 0.065); }
+  function arR() { return Math.min(Math.min(W, 480) * 0.2, 72, H * 0.095); }
   function layoutFor(mode) {
     var Wc = Math.min(W, 480);
-    if (mode === 'ar') return { R: Math.min(Wc * 0.30, 130), cy: H * 0.72, ruler: 1, bgA: 0.5 };
+    if (mode === 'ar') return { R: arR(), cy: rulerY() + 74 + 16 + arR(), ruler: 1, bgA: 0.5 };
     return { R: Math.min(Wc * 0.46, H * 0.25, 240), cy: H * 0.45, ruler: 0, bgA: 0.9 };
   }
   function resize() {
@@ -243,7 +258,7 @@ var Luopan = (function () {
   /* ---------- 繪圖：水平方位尺（AR） ---------- */
   function drawRuler(a) {
     var Wc = Math.min(W, 480), x0 = (W - Wc) / 2 + 14, w = Wc - 28;
-    var y0 = Math.max(70, H * 0.10), h = 74, ppd = w / 90, cxr = W / 2;
+    var y0 = rulerY(), h = 74, ppd = w / 90, cxr = W / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(8,10,16,.55)';
@@ -489,6 +504,7 @@ var Luopan = (function () {
     }
     return R;
   };
+  api.arBottom = function () { return rulerY() + 74 + 16 + 2 * arR() + 14; };
   api.mountainName = mountainName;
   api.getState = function () { return S; };
   return api;
